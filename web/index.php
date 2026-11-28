@@ -3,6 +3,7 @@
 require __DIR__ . '/lib/settings.php';
 require __DIR__ . '/lib/packets.php';
 require __DIR__ . '/lib/map_tracker.php';
+require __DIR__ . '/lib/sdr.php';
 $S = aprs_load_settings();
 aprs_lang();   // choisit la langue (et pose le cookie ?lang=) avant toute sortie
 $db_path = APRS_DB_PATH;
@@ -250,6 +251,11 @@ if ($tab === 'packets') {
             margin-bottom: 5px;
         }
         
+        .stat-card .value.sdr-name { font-size: 1.15em; line-height: 1.3; padding: 6px 0; word-break: break-word; }
+        .sdr-ok .value.sdr-name { color: #2e7d32; }
+        .sdr-bad .value.sdr-name { color: #c62828; }
+        .sdr-bad { border: 2px solid #ef9a9a; }
+        .sdr-detail { font-size: 0.85em; color: #999; }
         .stat-card .label {
             color: #666;
             font-size: 0.9em;
@@ -555,6 +561,21 @@ if ($tab === 'packets') {
             <div class="stat-card">
                 <div class="value"><?php echo $stats['last_packet']; ?></div>
                 <div class="label"><?php echo th('Dernier paquet'); ?></div>
+            </div>
+            <?php
+                // Même information que « Dongle SDR » dans /admin -> Configuration
+                $sdr_present = aprs_dongle_present();
+                if ($sdr_present === null) {
+                    $sdr_ok = null; $sdr_name = '?'; $sdr_detail = '';
+                } else {
+                    [$sdr_ok, $sdr_name] = aprs_dongle_label();
+                    $sdr_devs = aprs_sdr_devices();
+                    $sdr_detail = $sdr_devs ? $sdr_devs[0]['chipset'] . ' · ' . $sdr_devs[0]['id'] : t('Branchez un dongle RTL-SDR');
+                }
+            ?>
+            <div class="stat-card sdr-card <?php echo $sdr_ok === null ? 'sdr-unk' : ($sdr_ok ? 'sdr-ok' : 'sdr-bad'); ?>">
+                <div class="value sdr-name"><?php echo $sdr_ok === null ? '?' : ($sdr_ok ? '✅ ' : '❌ ') . h($sdr_name); ?></div>
+                <div class="label"><?php echo th('Dongle SDR'); ?><?php if ($sdr_detail !== ''): ?><br><span class="sdr-detail"><?php echo h($sdr_detail); ?></span><?php endif; ?></div>
             </div>
         </div>
 

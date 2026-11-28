@@ -47,6 +47,9 @@ return [
     'Retirer du groupe « %s »' => 'Remove from group “%s”',
     'Ajouter au groupe « %s »' => 'Add to group “%s”',
 
+    // Page principale : carte « Dongle SDR »
+    'Branchez un dongle RTL-SDR' => 'Plug in an RTL-SDR dongle',
+
     // Redémarrer / éteindre le Pi (pages d'administration)
     'Redémarrer le Pi' => 'Reboot the Pi',
     'Redémarrer' => 'Reboot',
