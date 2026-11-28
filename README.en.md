@@ -1,4 +1,6 @@
 🇫🇷 [Version française](README.md)
+![Uploading VE2CCK - APRS iGATE portable.jpg…]()
+
 
 📘 **Illustrated installation and user guide**: [online](docs/GUIDE.en.md)
 
