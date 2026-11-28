@@ -90,7 +90,8 @@ tasks are regenerated and restarted automatically. As long as the callsign is
 
 This tab also shows the system status (services, dongle model, today's packets,
 cache) and buttons: restart services, back up, copy to USB stick,
-pre-download or clear tiles, reboot the Pi.
+pre-download or clear tiles, reboot or shut down the Pi. The **Reboot** and **Shut down**
+buttons are also at the top of every administration page.
 
 ### 📡 aprs.fi Reporting
 
@@ -204,7 +205,8 @@ interface language; default is automatic, following the browser language).
   messages and acks, objects (repeaters…), status, telemetry, radio or software
   type, and "direct" or "via" the digipeater that relayed it. Compressed and
   Mic-E formats (Kenwood, Yaesu radios…) are decoded. The raw packet is still
-  one click away.
+  one click away. **Favorite groups** are the same as on the map: pick a group to see only
+  its packets, add or remove callsigns, or click ☆ next to a callsign to add it to the group.
 - **🗺️ Map**: OpenStreetMap map of the stations (last hour to 7 days), refreshed every
   30 seconds. Each station shows how old its position is (green: under 10 min, orange: under
   an hour, grey: older). **Tracks** link successive positions over the chosen duration

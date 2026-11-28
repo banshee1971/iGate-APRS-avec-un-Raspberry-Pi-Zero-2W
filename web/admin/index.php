@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'clear-tiles'=> 'Vidage du cache des tuiles demandé.',
             'gain-test'  => 'Test des gains demandé (environ 6 minutes).',
             'reboot'     => 'Redémarrage du Pi demandé. La page reviendra dans 1 à 2 minutes.',
+            'shutdown'   => 'Arrêt du Pi demandé. Attendez que le voyant vert arrête de clignoter avant de débrancher.',
         ];
         $msg = (isset($labels[$op]) && aprs_queue_action($op)) ? $labels[$op] : 'Impossible de déposer la demande.';
         header('Location: ./?msg=' . urlencode($msg));
@@ -149,6 +150,7 @@ if ($import_warnings) {
             <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="tiles"><button class="btn btn-secondary"><?php echo th('🗺️ Pré-télécharger les tuiles autour de l\'iGate'); ?></button></form>
             <form method="POST" action="./" onsubmit="return confirm(t('Effacer toutes les tuiles gardées sur le Pi ? La carte Offline sera vide.'));"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="clear-tiles"><button class="btn btn-secondary"><?php echo th('🧹 Vider le cache des tuiles'); ?></button></form>
             <form method="POST" action="./" onsubmit="return confirm(t('Redémarrer le Raspberry Pi ?'));"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="reboot"><button class="btn btn-danger"><?php echo th('⏻ Redémarrer le Pi'); ?></button></form>
+            <form method="POST" action="./" onsubmit="return confirm(t('Éteindre le Raspberry Pi ? Pour le rallumer, il faudra débrancher et rebrancher l\'alimentation (ou appuyer sur le bouton du PiSugar).'));"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="shutdown"><button class="btn btn-danger"><?php echo th('⏼ Éteindre le Pi'); ?></button></form>
         </div>
     </div>
 

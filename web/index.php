@@ -13,6 +13,16 @@ $tab = isset($_GET['tab']) ? $_GET['tab'] : 'packets';
 $filter_date = isset($_GET['date']) ? $_GET['date'] : date('Y-m-d');
 $filter_callsign = isset($_GET['callsign']) ? strtoupper(trim($_GET['callsign'])) : '';
 $limit = isset($_GET['limit']) ? $_GET['limit'] : 'all';
+// Groupe de favoris (choisi dans la page, membres envoyés par le navigateur)
+$filter_group = isset($_GET['group']) ? substr(trim((string)$_GET['group']), 0, 30) : '';
+$filter_calls = [];
+if ($filter_group !== '') {
+    foreach (explode(',', strtoupper((string)($_GET['calls'] ?? ''))) as $c) {
+        $c = trim($c);
+        if (preg_match('/^[A-Z0-9]{1,9}(-[A-Z0-9]{1,2})?\*?$/', $c)) $filter_calls[] = $c;
+    }
+    $filter_calls = array_slice(array_values(array_unique($filter_calls)), 0, 200);
+}
 $map_hours = isset($_GET['hours']) ? intval($_GET['hours']) : intval($S['map_default_hours']);
 
 // Statistiques globales
@@ -24,22 +34,44 @@ $stats = $db->query("SELECT
     date(MAX(timestamp), 'localtime') as last_packet
     FROM packets")->fetchArray();
 
-// Fonction pour récupérer les paquets
-function get_packets($db, $filter_date, $filter_callsign, $limit) {
-    $sql = "SELECT id, datetime(timestamp, 'localtime') as timestamp, callsign, raw_packet, decoded_info, latitude, longitude 
-            FROM packets WHERE 1=1";
-    $params = array();
-    
+/** Conditions WHERE des filtres de la liste (date, indicatif, groupe). */
+function packets_where($filter_date, $filter_callsign, $filter_group, array $filter_calls) {
+    $sql = '';
+    $params = [];
     if ($filter_date) {
         $sql .= " AND date(timestamp, 'localtime') = ?";
         $params[] = $filter_date;
     }
-    
     if ($filter_callsign) {
         $sql .= " AND callsign LIKE ?";
         $params[] = '%' . $filter_callsign . '%';
     }
-    
+    if ($filter_group !== '') {
+        if (!$filter_calls) {
+            $sql .= ' AND 0';                    // groupe vide : rien à afficher
+        } else {
+            $or = [];
+            foreach ($filter_calls as $c) {
+                if (substr($c, -1) === '*') {    // VE2ABC* = toutes les stations de VE2ABC
+                    $or[] = 'callsign LIKE ?';
+                    $params[] = substr($c, 0, -1) . '%';
+                } else {
+                    $or[] = 'callsign = ?';
+                    $params[] = $c;
+                }
+            }
+            $sql .= ' AND (' . implode(' OR ', $or) . ')';
+        }
+    }
+    return [$sql, $params];
+}
+
+// Fonction pour récupérer les paquets
+function get_packets($db, $filter_date, $filter_callsign, $limit, $filter_group = '', array $filter_calls = []) {
+    [$where, $params] = packets_where($filter_date, $filter_callsign, $filter_group, $filter_calls);
+    $sql = "SELECT id, datetime(timestamp, 'localtime') as timestamp, callsign, raw_packet, decoded_info, latitude, longitude
+            FROM packets WHERE 1=1" . $where;
+
     $sql .= " ORDER BY timestamp DESC";
     
     if ($limit === '10') {
@@ -77,19 +109,11 @@ function get_map_positions($db, $hours) {
 
 // Récupération des données selon l'onglet
 if ($tab === 'packets') {
-    $result = get_packets($db, $filter_date, $filter_callsign, $limit);
-    
-    $count_sql = "SELECT COUNT(*) as total FROM packets WHERE 1=1";
-    $count_params = array();
-    if ($filter_date) {
-        $count_sql .= " AND date(timestamp, 'localtime') = ?";
-        $count_params[] = $filter_date;
-    }
-    if ($filter_callsign) {
-        $count_sql .= " AND callsign LIKE ?";
-        $count_params[] = '%' . $filter_callsign . '%';
-    }
-    $count_stmt = $db->prepare($count_sql);
+    $result = get_packets($db, $filter_date, $filter_callsign, $limit, $filter_group, $filter_calls);
+
+    [$count_where, $count_params] = packets_where($filter_date, $filter_callsign, $filter_group, $filter_calls);
+    $count_sql = "SELECT COUNT(*) as total FROM packets WHERE 1=1" . $count_where;
+    $count_stmt= $db->prepare($count_sql);
     foreach ($count_params as $i => $param) {
         $count_stmt->bindValue($i + 1, $param);
     }
@@ -106,6 +130,17 @@ if ($tab === 'packets') {
     <?php echo aprs_leaflet_tags(); ?>
     <?php echo aprs_i18n_js(); ?>
     <?php echo aprs_map_tracker_css(); ?>
+    <script src="/assets/aprs-groups.js?v=1"></script>
+    <style>
+        .pk-groupbar { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+        .pk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+        .pk-chip { background: #e8eaf6; color: #283593; border-radius: 12px; padding: 3px 4px 3px 10px; font-size: 0.9em; font-weight: 600; }
+        .pk-chip button { border: none; background: none; color: #5c6bc0; cursor: pointer; font-size: 1.1em; padding: 0 4px; }
+        .pk-chip button:hover { color: #c62828; }
+        .pk-star { border: none; background: none; cursor: pointer; font-size: 1.15em; color: #9e9e9e; padding: 0 2px; vertical-align: middle; }
+        .pk-star.on { color: #f9a825; }
+        .pk-star:hover { color: #f57f17; }
+    </style>
     <style>
         * {
             margin: 0;
@@ -539,8 +574,10 @@ if ($tab === 'packets') {
                     <!-- Onglet Paquets -->
                     <div class="filters">
                         <h2>🔍 <?php echo th('Filtres'); ?></h2>
-                        <form method="GET" action="">
+                        <form method="GET" action="" id="pk-form">
                             <input type="hidden" name="tab" value="packets">
+                            <input type="hidden" name="group" id="pk-group-name" value="<?php echo h($filter_group); ?>">
+                            <input type="hidden" name="calls" id="pk-calls" value="<?php echo h(implode(',', $filter_calls)); ?>">
                             <div class="filter-row">
                                 <div class="filter-group">
                                     <label for="date">Date:</label>
@@ -553,6 +590,11 @@ if ($tab === 'packets') {
                                 </div>
 
                                 <div class="filter-group">
+                                    <label for="pk-group"><?php echo th('Groupe :'); ?></label>
+                                    <select id="pk-group"><option value=""><?php echo th('Toutes les stations'); ?></option></select>
+                                </div>
+
+                                <div class="filter-group">
                                     <label for="limit"><?php echo th('Affichage:'); ?></label>
                                     <select id="limit" name="limit">
                                         <option value="all" <?php echo $limit === 'all' ? 'selected' : ''; ?>><?php echo th('Tous les paquets'); ?></option>
@@ -562,15 +604,32 @@ if ($tab === 'packets') {
 
                                 <div class="filter-group">
                                     <button type="submit" class="btn"><?php echo th('Filtrer'); ?></button>
-                                    <a href="?tab=packets" class="btn btn-secondary" style="margin-left: 10px;"><?php echo th('Réinitialiser'); ?></a>
+                                    <a href="?tab=packets&amp;group=" class="btn btn-secondary" style="margin-left: 10px;"><?php echo th('Réinitialiser'); ?></a>
                                 </div>
                             </div>
                         </form>
+                        <!-- Groupes de favoris : les mêmes que sur la carte -->
+                        <div class="pk-groupbar" id="pk-groupbar">
+                            <div class="mt-row">
+                                <button type="button" class="mt-btn" id="pk-new"><?php echo th('＋ Nouveau groupe'); ?></button>
+                                <button type="button" class="mt-btn" id="pk-rename" hidden><?php echo th('Renommer'); ?></button>
+                                <button type="button" class="mt-btn mt-danger" id="pk-delete" hidden><?php echo th('Supprimer'); ?></button>
+                                <label id="pk-target-wrap" hidden><?php echo th('⭐ ajoute au groupe :'); ?> <select id="pk-target"></select></label>
+                                <span class="mt-hint" id="pk-hint"></span>
+                            </div>
+                            <div class="mt-row" id="pk-members-row" hidden>
+                                <div class="pk-chips" id="pk-chips"></div>
+                                <input type="search" id="pk-add-call" placeholder="<?php echo th('Ajouter un indicatif (ex. VE2ABC-9 ou VE2ABC*)'); ?>">
+                                <button type="button" class="mt-btn" id="pk-add"><?php echo th('Ajouter'); ?></button>
+                            </div>
+                        </div>
                     </div>
-                    
+
                     <div class="packet-count">
-                        <?php 
-                        if ($filter_callsign || $filter_date != date('Y-m-d')) {
+                        <?php
+                        if ($filter_group !== '') {
+                            echo '⭐ ' . th('Groupe « %s »', $filter_group) . ' · ' . th('Total : %s', number_format($total_packets));
+                        } elseif ($filter_callsign || $filter_date != date('Y-m-d')) {
                             echo th('Affichage des paquets filtrés - Total: %s', number_format($total_packets));
                         } else {
                             echo th('Affichage des paquets d\'aujourd\'hui - Total: %s', number_format($total_packets));
@@ -591,6 +650,125 @@ if ($tab === 'packets') {
                         }
                         ?>
                     </div>
+
+                    <script>
+                    (function () {
+                        var G = window.AprsGroups;
+                        if (!G) return;
+                        var $ = function (id) { return document.getElementById(id); };
+                        var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) {
+                            return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+                        var urlGroup = <?php echo json_encode($filter_group); ?>;
+                        var hasGroupParam = <?php echo isset($_GET['group']) ? 'true' : 'false'; ?>;
+
+                        // Afficher la liste filtrée par un groupe (ou par aucun) : recharge la page
+                        function apply(name) {
+                            G.setActive(name);
+                            $('pk-group-name').value = name;
+                            $('pk-calls').value = name ? (G.all()[name] || []).join(',') : '';
+                            $('pk-form').submit();
+                        }
+
+                        // Le groupe choisi est partagé avec la carte : l'URL a priorité,
+                        // sinon on reprend le groupe actif (choisi ici ou sur la carte)
+                        if (hasGroupParam) {
+                            G.setActive(urlGroup && G.all()[urlGroup] ? urlGroup : '');
+                        } else if (G.active()) {
+                            apply(G.active());
+                            return;
+                        }
+                        var active = G.active();
+
+                        function fill() {
+                            var groups = G.all(), names = G.names();
+                            $('pk-group').innerHTML = '<option value="">' + esc(t('Toutes les stations')) + '</option>' +
+                                names.map(function (g) { return '<option value="' + esc(g) + '">⭐ ' + esc(g) + ' (' + groups[g].length + ')</option>'; }).join('');
+                            $('pk-group').value = active;
+                            $('pk-rename').hidden = $('pk-delete').hidden = !active;
+                            $('pk-members-row').hidden = !active;
+                            // Sans groupe affiché : les étoiles ajoutent au groupe choisi ici
+                            $('pk-target-wrap').hidden = !!active || !names.length;
+                            var tgt = G.get('target', '');
+                            $('pk-target').innerHTML = names.map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('');
+                            if (groups[tgt]) $('pk-target').value = tgt;
+                            if (active) {
+                                $('pk-chips').innerHTML = (groups[active] || []).map(function (c) {
+                                    return '<span class="pk-chip">' + esc(c) + ' <button type="button" data-remove="' + esc(c) + '" title="' + esc(t('Retirer')) + '">×</button></span>';
+                                }).join('') || '<span class="mt-hint">' + esc(t('Groupe vide : ajoutez des indicatifs.')) + '</span>';
+                            }
+                            $('pk-hint').textContent = active ? t('Les groupes sont les mêmes que sur la carte.')
+                                : (names.length ? t('Cliquez sur ☆ à côté d\'un indicatif pour l\'ajouter au groupe.') : t('Créez un groupe pour ne voir que certaines stations (le même que sur la carte).'));
+                            stars();
+                        }
+                        function target() { return active || $('pk-target').value || ''; }
+                        function stars() {
+                            var tg = target(), list = tg ? (G.all()[tg] || []) : null;
+                            document.querySelectorAll('.pk-star').forEach(function (b) {
+                                var call = b.getAttribute('data-call');
+                                b.hidden = !list;
+                                if (!list) return;
+                                var exact = list.indexOf(call) >= 0, wild = !exact && G.matches(call, list);
+                                b.textContent = (exact || wild) ? '★' : '☆';
+                                b.classList.toggle('on', exact || wild);
+                                b.title = wild ? t('Dans le groupe « %s » (par un indicatif avec *)', tg)
+                                               : (exact ? t('Retirer du groupe « %s »', tg) : t('Ajouter au groupe « %s »', tg));
+                            });
+                        }
+                        function changed() {
+                            // un groupe affiché a changé : recharger la liste filtrée
+                            if (active) apply(active); else fill();
+                        }
+
+                        $('pk-group').addEventListener('change', function () { apply(this.value); });
+                        $('pk-target').addEventListener('change', function () { G.set('target', this.value); stars(); });
+                        $('pk-new').addEventListener('click', function () {
+                            var name = (prompt(t('Nom du nouveau groupe :'), '') || '').trim().slice(0, 30);
+                            if (!name) return;
+                            var groups = G.all();
+                            if (!groups[name]) { groups[name] = []; G.save(groups); }
+                            G.set('target', name);
+                            apply(name);
+                        });
+                        $('pk-rename').addEventListener('click', function () {
+                            var groups = G.all(), name = (prompt(t('Nouveau nom du groupe :'), active) || '').trim().slice(0, 30);
+                            if (!name || name === active || groups[name]) return;
+                            groups[name] = groups[active]; delete groups[active]; G.save(groups);
+                            apply(name);
+                        });
+                        $('pk-delete').addEventListener('click', function () {
+                            if (!confirm(t('Supprimer le groupe « %s » ?', active))) return;
+                            var groups = G.all(); delete groups[active]; G.save(groups);
+                            apply('');
+                        });
+                        function addTyped() {
+                            var c = G.norm($('pk-add-call').value), groups = G.all();
+                            if (!active || !G.valid(c)) return;
+                            if (groups[active].indexOf(c) < 0) { groups[active].push(c); G.save(groups); }
+                            changed();
+                        }
+                        $('pk-add').addEventListener('click', addTyped);
+                        $('pk-add-call').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
+                        $('pk-chips').addEventListener('click', function (e) {
+                            var c = e.target.getAttribute('data-remove');
+                            if (!c) return;
+                            var groups = G.all(), i = groups[active].indexOf(c);
+                            if (i >= 0) { groups[active].splice(i, 1); G.save(groups); }
+                            changed();
+                        });
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.classList || !e.target.classList.contains('pk-star')) return;
+                            var call = e.target.getAttribute('data-call'), tg = target(), groups = G.all();
+                            if (!tg || !groups[tg]) return;
+                            var i = groups[tg].indexOf(call);
+                            if (i >= 0) groups[tg].splice(i, 1);
+                            else if (!G.matches(call, groups[tg])) groups[tg].push(call);
+                            else return;            // déjà inclus par un indicatif avec *
+                            G.save(groups);
+                            changed();
+                        });
+                        fill();
+                    })();
+                    </script>
                     
                 <?php elseif ($tab === 'map'): ?>
                     <!-- Onglet Carte -->

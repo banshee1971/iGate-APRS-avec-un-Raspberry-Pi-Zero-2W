@@ -40,7 +40,7 @@ LOG = STATE + '/apply.log'
 BOOT_CONFIG = '/boot/firmware/config.txt'
 
 ACTIONS = ('apply', 'restart', 'backup', 'usb-backup', 'tiles', 'clear-tiles', 'gain-test', 'reboot',
-           'network', 'network-confirm', 'update-check', 'os-upgrade', 'kit-update')
+           'shutdown', 'network', 'network-confirm', 'update-check', 'os-upgrade', 'kit-update')
 TILE_DIR = '/var/www/aprs/tiles'
 GAIN_RESULTS = STATE + '/gain-test.txt'
 UPDATES = STATE + '/updates.json'       # résultat de la dernière recherche de mises à jour
@@ -368,6 +368,13 @@ def action_reboot(env):
     return True, 'Redémarrage du Pi en cours...'
 
 
+def action_shutdown(env):
+    # Statut écrit avant : il sera affiché au prochain démarrage
+    write_status('shutdown', True, 'Pi éteint depuis l\'interface web.')
+    run(['systemctl', 'poweroff'])
+    return True, 'Pi éteint depuis l\'interface web.'
+
+
 # ------------------------------------------------------------ mises à jour
 # La recherche se fait ici (1 à 2 minutes). Les mises à jour elles-mêmes
 # tournent dans une unité systemd transitoire, séparée d'aprs-admin.service :
@@ -574,7 +581,7 @@ def finish_update(env, kind, code):
 HANDLERS = {
     'apply': action_apply, 'restart': action_restart, 'backup': action_backup,
     'usb-backup': action_usb_backup, 'tiles': action_tiles,
-    'clear-tiles': action_clear_tiles, 'gain-test': action_gain_test, 'reboot': action_reboot,
+    'clear-tiles': action_clear_tiles, 'gain-test': action_gain_test, 'reboot': action_reboot, 'shutdown': action_shutdown,
     'network': action_network, 'network-confirm': action_network_confirm,
     'update-check': action_update_check, 'os-upgrade': action_os_upgrade, 'kit-update': action_kit_update,
 }

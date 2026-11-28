@@ -216,3 +216,10 @@ details summary { cursor: pointer; color: #5568d3; }
 .kit-version a { color: inherit; }
 body.btop .kit-version { color: #56606e; }
 .upd-new { font-size: 1.1em; color: #2e7d32; }
+.power-form { display: inline; margin: 0; }
+.btn-power { background: #fff; color: #c62828; border: 1px solid #ef9a9a; }
+.btn-power:hover { background: #ffebee; }
+.btn-power-off { background: #c62828; color: #fff; border-color: #c62828; }
+.btn-power-off:hover { background: #a61f1f; }
+body.btop .btn-power { background: #1a1f29; border-color: #5c2b2b; color: #ff8a80; }
+body.btop .btn-power-off { background: #8e2424; color: #fff; }

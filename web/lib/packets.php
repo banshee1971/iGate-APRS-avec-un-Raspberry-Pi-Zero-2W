@@ -213,8 +213,9 @@ function aprs_packet_html(array $row, array $S) {
                 <?php echo isset($d['table'], $d['code'])
                     ? aprs_symbol_html($d['table'], $d['code'], $emoji, aprs_tr_symbol($d['symbol_name'] ?? ''))
                     : '<span class="pk-emoji">' . $emoji . '</span>'; ?>
-                <a class="packet-callsign" href="?<?php echo h(http_build_query(['tab' => 'packets', 'callsign' => $row['callsign'], 'date' => ''])); ?>"
+                <a class="packet-callsign" href="?<?php echo h(http_build_query(['tab' => 'packets', 'callsign' => $row['callsign'], 'date' => '', 'group' => ''])); ?>"
                    title="<?php echo th('Tous les paquets de %s', $row['callsign']); ?>"><?php echo h($row['callsign']); ?></a>
+                <button type="button" class="pk-star" data-call="<?php echo h($row['callsign']); ?>" hidden>☆</button>
                 <span class="pk-tag pk-type"><?php echo h(t($d['label'] ?? 'Paquet')); ?></span>
                 <?php echo $rx; ?>
             </span>

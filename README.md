@@ -90,7 +90,8 @@ planifiées sont régénérés et redémarrés automatiquement. Tant que l'indic
 
 Cet onglet affiche aussi l'état du système (services, modèle du dongle, paquets du jour,
 cache) et des boutons : redémarrer les services, sauvegarder, copier sur clé USB,
-pré-télécharger ou vider les tuiles, redémarrer le Pi.
+pré-télécharger ou vider les tuiles, redémarrer ou éteindre le Pi. Les boutons
+**Redémarrer** et **Éteindre** sont aussi en haut de chaque page d'administration.
 
 **📦 Exporter / importer la configuration** : « Exporter » télécharge un fichier compressé
 (`.json.gz`) avec tous les réglages et les profils réseau (et, si vous cochez la case, le
@@ -205,7 +206,9 @@ automatique, selon la langue du navigateur).
   messages et accusés de réception, objets (répéteurs…), statuts, télémétrie, type de radio
   ou de logiciel, et « direct » ou « via » le digipeater qui l'a relayé. Les formats
   compressés et Mic-E (radios Kenwood, Yaesu…) sont décodés. Le paquet brut reste
-  disponible d'un clic.
+  disponible d'un clic. Les **groupes de favoris** sont les mêmes que sur la carte : choisissez
+  un groupe pour ne voir que ses paquets, ajoutez ou retirez des indicatifs, ou cliquez sur ☆
+  à côté d'un indicatif pour l'ajouter au groupe.
 - **🗺️ Carte** : carte OpenStreetMap des stations (dernière heure à 7 jours), mise à jour
   toute seule aux 30 secondes. Chaque station affiche depuis combien de temps date sa position
   (vert : moins de 10 min, orange : moins d'une heure, gris : plus vieux). Les **trajets** relient

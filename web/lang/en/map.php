@@ -31,4 +31,29 @@ return [
     'Supprimer le groupe « %s » ?' => 'Delete the group “%s”?',
     'Mise à jour automatique · %s' => 'Auto-refresh · %s',
     'Mise à jour impossible (nouvel essai dans 30 s)' => 'Refresh failed (retrying in 30 s)',
+
+    // Liste des paquets : mêmes groupes que la carte
+    'Groupe :' => 'Group:',
+    '⭐ ajoute au groupe :' => '⭐ adds to group:',
+    'Ajouter un indicatif (ex. VE2ABC-9 ou VE2ABC*)' => 'Add a callsign (e.g. VE2ABC-9 or VE2ABC*)',
+    'Groupe « %s »' => 'Group “%s”',
+    'Total : %s' => 'Total: %s',
+    'Retirer' => 'Remove',
+    'Groupe vide : ajoutez des indicatifs.' => 'Empty group: add some callsigns.',
+    'Les groupes sont les mêmes que sur la carte.' => 'Groups are the same as on the map.',
+    'Cliquez sur ☆ à côté d\'un indicatif pour l\'ajouter au groupe.' => 'Click ☆ next to a callsign to add it to the group.',
+    'Créez un groupe pour ne voir que certaines stations (le même que sur la carte).' => 'Create a group to see only some stations (the same as on the map).',
+    'Dans le groupe « %s » (par un indicatif avec *)' => 'In group “%s” (through a callsign with *)',
+    'Retirer du groupe « %s »' => 'Remove from group “%s”',
+    'Ajouter au groupe « %s »' => 'Add to group “%s”',
+
+    // Redémarrer / éteindre le Pi (pages d'administration)
+    'Redémarrer le Pi' => 'Reboot the Pi',
+    'Redémarrer' => 'Reboot',
+    'Éteindre le Pi' => 'Shut down the Pi',
+    'Éteindre' => 'Shut down',
+    '⏼ Éteindre le Pi' => '⏼ Shut down the Pi',
+    'Éteindre le Raspberry Pi ? Pour le rallumer, il faudra débrancher et rebrancher l\'alimentation (ou appuyer sur le bouton du PiSugar).' => 'Shut down the Raspberry Pi? To turn it back on, unplug and plug the power back in (or press the PiSugar button).',
+    'Arrêt du Pi demandé. Attendez que le voyant vert arrête de clignoter avant de débrancher.' => 'Shutdown requested. Wait until the green LED stops blinking before unplugging.',
+    'Pi éteint depuis l\'interface web.' => 'Pi shut down from the web interface.',
 ];

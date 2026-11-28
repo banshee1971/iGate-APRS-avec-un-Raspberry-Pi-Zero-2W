@@ -27,7 +27,7 @@ function aprs_admin_header($title, $active, array $opts = []) {
     <title><?php echo h($title); ?> - <?php echo h(aprs_title($s)); ?></title>
     <?php echo aprs_i18n_js(); ?>
     <?php if (!empty($opts['leaflet'])) echo aprs_leaflet_tags(); ?>
-    <link rel="stylesheet" href="/admin/admin.css?v=9">
+    <link rel="stylesheet" href="/admin/admin.css?v=10">
 </head>
 <body class="<?php echo h($opts['body_class'] ?? ''); ?>">
 <div class="container">
@@ -39,6 +39,15 @@ function aprs_admin_header($title, $active, array $opts = []) {
         <div class="topbar-right">
             <?php echo aprs_lang_switch(); ?>
             <?php if (!empty($_SESSION['aprs_user'])): ?>
+            <!-- Redémarrer / éteindre le Pi depuis n'importe quelle page -->
+            <form method="POST" action="/admin/" class="power-form" onsubmit="return confirm(t('Redémarrer le Raspberry Pi ?'));">
+                <?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="reboot">
+                <button class="btn btn-small btn-power" title="<?php echo th('Redémarrer le Pi'); ?>">🔁 <?php echo th('Redémarrer'); ?></button>
+            </form>
+            <form method="POST" action="/admin/" class="power-form" onsubmit="return confirm(t('Éteindre le Raspberry Pi ? Pour le rallumer, il faudra débrancher et rebrancher l\'alimentation (ou appuyer sur le bouton du PiSugar).'));">
+                <?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="shutdown">
+                <button class="btn btn-small btn-power btn-power-off" title="<?php echo th('Éteindre le Pi'); ?>">⏻ <?php echo th('Éteindre'); ?></button>
+            </form>
             <form method="POST" action="logout.php" class="logout">
                 <?php echo aprs_csrf_field(); ?>
                 <span class="muted">👤 <?php echo h($_SESSION['aprs_user']); ?></span>
