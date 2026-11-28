@@ -1,4 +1,5 @@
 🇬🇧 [English version](README.en.md)
+<img width="3060" height="4080" alt="VE2CCK - APRS iGATE portable" src="https://github.com/user-attachments/assets/182a9527-cef6-4e0d-b7d0-e40a274ceb5b" />
 
 📘 **Guide illustré d'installation et d'utilisation** : [en ligne](docs/GUIDE.fr.md)
 
