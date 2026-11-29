@@ -3,6 +3,22 @@
 // La validation reprend celle de /usr/local/sbin/aprs-apply-config (Python),
 // qui revalide de toute façon avant d'appliquer quoi que ce soit.
 
+// PHP compte en UTC par défaut : le soir, date('Y-m-d') donnait déjà le
+// lendemain (la liste des paquets s'ouvrait sur « demain », vide). On prend
+// le fuseau horaire du Pi (choisi dans Raspberry Pi Imager).
+function aprs_system_timezone() {
+    $tz = trim((string)@file_get_contents('/etc/timezone'));
+    if ($tz === '' && is_link('/etc/localtime')) {
+        $target = (string)@readlink('/etc/localtime');
+        if (preg_match('~zoneinfo/(.+)$~', $target, $m)) $tz = $m[1];
+    }
+    return ($tz !== '' && in_array($tz, timezone_identifiers_list(), true)) ? $tz : '';
+}
+if (($aprs_tz = aprs_system_timezone()) !== '') {
+    date_default_timezone_set($aprs_tz);
+}
+unset($aprs_tz);
+
 const APRS_STATE_DIR     = '/var/lib/aprs-igate';
 const APRS_SETTINGS_FILE = APRS_STATE_DIR . '/settings.json';
 const APRS_QUEUE_DIR     = APRS_STATE_DIR . '/queue';
