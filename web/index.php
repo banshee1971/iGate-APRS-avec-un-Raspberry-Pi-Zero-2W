@@ -4,6 +4,7 @@ require __DIR__ . '/lib/settings.php';
 require __DIR__ . '/lib/packets.php';
 require __DIR__ . '/lib/map_tracker.php';
 require __DIR__ . '/lib/sdr.php';
+require __DIR__ . '/lib/bbs.php';
 $S = aprs_load_settings();
 aprs_lang();   // choisit la langue (et pose le cookie ?lang=) avant toute sortie
 $db_path = APRS_DB_PATH;
@@ -121,6 +122,17 @@ if ($tab === 'packets') {
     $total_packets = $count_stmt->execute()->fetchArray()['total'];
 }
 // Onglet Carte : les positions sont chargées par la page via map-data.php
+
+// Onglet BBS : messages et bulletins de toute la base
+if ($tab === 'bbs') {
+    $bbs_to   = aprs_bbs_call($_GET['to'] ?? '');
+    $bbs_from = aprs_bbs_call($_GET['from'] ?? '');
+    $bbs_days = isset($_GET['days']) && array_key_exists(intval($_GET['days']), APRS_BBS_PERIODS) ? intval($_GET['days']) : 7;
+    $bbs_kind = in_array($_GET['kind'] ?? '', ['messages', 'bulletins', 'all'], true) ? $_GET['kind'] : 'messages';
+    $bbs_both = !empty($_GET['both']);
+    [$bbs_msgs, $bbs_read] = aprs_bbs_messages($db, $bbs_to, $bbs_from, $bbs_days, $bbs_kind, $bbs_both);
+    $bbs_me = aprs_is_configured($S) ? strtoupper($S['callsign']) : '';
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo h(aprs_lang()); ?>">
@@ -462,6 +474,22 @@ if ($tab === 'packets') {
         .station-icon .aprs-sym { margin: 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
         .station-emoji { font-size: 22px; line-height: 22px; text-align: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
 
+        .bbs-options { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 10px; }
+        .bbs-options label { display: flex; gap: 6px; align-items: center; color: #444; }
+        .bbs-me { padding: 6px 14px; font-size: 0.95em; }
+        .bbs-help { color: #888; font-size: 0.85em; margin-top: 8px; }
+        .bbs-list { display: flex; flex-direction: column; gap: 10px; }
+        .bbs-msg { background: #f8f9fa; border-left: 4px solid #667eea; border-radius: 6px; padding: 10px 14px; }
+        .bbs-msg.bbs-to-me { border-left-color: #2e7d32; background: #f1f8e9; }
+        .bbs-msg.bbs-bulletin { border-left-color: #ffa726; }
+        .bbs-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .bbs-who { font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .bbs-who a { color: #3f51b5; text-decoration: none; }
+        .bbs-who a:hover { text-decoration: underline; }
+        .bbs-ack { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 1px 8px; font-size: 0.8em; }
+        .bbs-ack.bbs-rej { background: #ffebee; color: #c62828; }
+        .bbs-text { margin: 6px 0 4px; font-size: 1.05em; white-space: pre-wrap; word-break: break-word; }
+        .bbs-meta { color: #888; font-size: 0.8em; }
         .no-packets {
             text-align: center;
             padding: 40px;
@@ -587,6 +615,9 @@ if ($tab === 'packets') {
                 </a>
                 <a href="?tab=map" class="tab-button <?php echo $tab === 'map' ? 'active' : ''; ?>">
                     <?php echo th('🗺️ Carte'); /* clé avec emoji : « Carte » seul = carte réseau ailleurs */ ?>
+                </a>
+                <a href="?tab=bbs" class="tab-button <?php echo $tab === 'bbs' ? 'active' : ''; ?>">
+                    📬 BBS
                 </a>
             </div>
             
@@ -829,6 +860,95 @@ if ($tab === 'packets') {
                     </div>
 
                     <?php aprs_map_tracker($S, $map_hours, '/tiles/{z}/{x}/{y}.png', true); ?>
+
+                <?php elseif ($tab === 'bbs'): ?>
+                    <!-- Onglet BBS : messages et bulletins -->
+                    <div class="filters">
+                        <h2>📬 <?php echo th('Messages et bulletins APRS'); ?></h2>
+                        <form method="GET" action="">
+                            <input type="hidden" name="tab" value="bbs">
+                            <div class="filter-row">
+                                <div class="filter-group">
+                                    <label for="bbs-to"><?php echo th('Destinataire :'); ?></label>
+                                    <input type="text" id="bbs-to" name="to" placeholder="<?php echo th('Ex: VE2XXX'); ?>" value="<?php echo h($bbs_to); ?>">
+                                </div>
+                                <div class="filter-group">
+                                    <label for="bbs-from"><?php echo th('Expéditeur :'); ?></label>
+                                    <input type="text" id="bbs-from" name="from" placeholder="<?php echo th('Ex: VE2XXX'); ?>" value="<?php echo h($bbs_from); ?>">
+                                </div>
+                                <div class="filter-group">
+                                    <label for="bbs-days"><?php echo th('Période:'); ?></label>
+                                    <select id="bbs-days" name="days">
+                                        <?php foreach (APRS_BBS_PERIODS as $d => $label): ?>
+                                            <option value="<?php echo $d; ?>" <?php echo $bbs_days === $d ? 'selected' : ''; ?>><?php echo th($label); ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="filter-group">
+                                    <label for="bbs-kind"><?php echo th('Afficher :'); ?></label>
+                                    <select id="bbs-kind" name="kind">
+                                        <option value="messages" <?php echo $bbs_kind === 'messages' ? 'selected' : ''; ?>><?php echo th('Messages'); ?></option>
+                                        <option value="bulletins" <?php echo $bbs_kind === 'bulletins' ? 'selected' : ''; ?>><?php echo th('Bulletins'); ?></option>
+                                        <option value="all" <?php echo $bbs_kind === 'all' ? 'selected' : ''; ?>><?php echo th('Messages et bulletins'); ?></option>
+                                    </select>
+                                </div>
+                                <div class="filter-group">
+                                    <button type="submit" class="btn"><?php echo th('Filtrer'); ?></button>
+                                    <a href="?tab=bbs" class="btn btn-secondary" style="margin-left: 10px;"><?php echo th('Réinitialiser'); ?></a>
+                                </div>
+                            </div>
+                            <div class="bbs-options">
+                                <label><input type="checkbox" name="both" value="1" <?php echo $bbs_both ? 'checked' : ''; ?>>
+                                    <?php echo th('Conversation : avec un expéditeur et un destinataire, montrer aussi les réponses'); ?></label>
+                                <?php if ($bbs_me !== ''): ?>
+                                    <a class="btn bbs-me" href="?<?php echo h(http_build_query(['tab' => 'bbs', 'to' => $bbs_me, 'days' => 0])); ?>">✉️ <?php echo th('Messages pour %s', $bbs_me); ?></a>
+                                <?php endif; ?>
+                            </div>
+                        </form>
+                        <p class="bbs-help"><?php echo th('« VE2ABC » inclut toutes ses stations (VE2ABC-7, VE2ABC-9...) ; « VE2ABC-9 » seulement celle-là.'); ?></p>
+                    </div>
+
+                    <div class="packet-count">
+                        <?php if ($bbs_msgs === null): ?>
+                            <?php echo th('Lecture des messages impossible (SQLite sans JSON ?).'); ?>
+                        <?php else: ?>
+                            <?php echo th('%d message(s)', count($bbs_msgs)); ?>
+                            <?php if ($bbs_to !== ''): ?> · <?php echo th('pour %s', $bbs_to); ?><?php endif; ?>
+                            <?php if ($bbs_from !== ''): ?> · <?php echo th('de %s', $bbs_from); ?><?php endif; ?>
+                            · <?php echo th(APRS_BBS_PERIODS[$bbs_days]); ?>
+                            <?php if ($bbs_read >= APRS_BBS_MAX_ROWS): ?> · <?php echo th('(les plus récents seulement : précisez les filtres)'); ?><?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <div class="bbs-list">
+                        <?php if ($bbs_msgs): foreach ($bbs_msgs as $m):
+                            $to_me = $bbs_me !== '' && ($m['to'] === $bbs_me || strpos($m['to'], $bbs_me . '-') === 0); ?>
+                            <div class="bbs-msg <?php echo $m['kind'] === 'bulletin' ? 'bbs-bulletin' : ''; ?> <?php echo $to_me ? 'bbs-to-me' : ''; ?>">
+                                <div class="bbs-head">
+                                    <span class="bbs-who">
+                                        <a href="?<?php echo h(http_build_query(['tab' => 'bbs', 'from' => $m['from'], 'days' => $bbs_days, 'kind' => $bbs_kind])); ?>"
+                                           title="<?php echo th('Messages de %s', $m['from']); ?>"><?php echo h($m['from']); ?></a>
+                                        →
+                                        <a href="?<?php echo h(http_build_query(['tab' => 'bbs', 'to' => $m['to'], 'days' => $bbs_days, 'kind' => $bbs_kind])); ?>"
+                                           title="<?php echo th('Messages pour %s', $m['to']); ?>"><?php echo h($m['to']); ?></a>
+                                        <?php if ($m['kind'] === 'bulletin'): ?><span class="pk-tag"><?php echo th('Bulletin'); ?></span><?php endif; ?>
+                                        <?php if ($m['ack']): ?>
+                                            <span class="bbs-ack <?php echo $m['ack'][1] === 'rej' ? 'bbs-rej' : ''; ?>"
+                                                  title="<?php echo h($m['ack'][0]); ?>"><?php echo $m['ack'][1] === 'rej' ? th('✗ refusé') : th('✓ reçu'); ?></span>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span class="packet-time"><?php echo h($m['first_lt']); ?></span>
+                                </div>
+                                <div class="bbs-text"><?php echo $m['text'] !== '' ? h($m['text']) : '<em>' . th('(message vide)') . '</em>'; ?></div>
+                                <div class="bbs-meta">
+                                    <?php if ($m['id'] !== ''): ?><?php echo th('n° %s', $m['id']); ?><?php endif; ?>
+                                    <?php if ($m['copies'] > 1): ?> · <?php echo th('reçu %d fois (jusqu\'à %s)', $m['copies'], substr($m['last_lt'], 11, 5)); ?><?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; elseif ($bbs_msgs !== null): ?>
+                            <div class="no-packets"><?php echo th('Aucun message pour ces critères.'); ?></div>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
             </div>
         </div>

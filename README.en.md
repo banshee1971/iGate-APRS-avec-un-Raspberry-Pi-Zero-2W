@@ -216,6 +216,12 @@ interface language; default is automatic, following the browser language).
   or uncheck to edit them, or type a callsign (`VE2ABC*` = all of VE2ABC's stations). The
   "Follow" option re-centers the map on the displayed stations at every refresh. The
   "Offline mode" map has the same features (same groups), using cached tiles only.
+- **📬 BBS**: the APRS messages and bulletins received, across the whole database. Filter by
+  recipient ("VE2ABC" includes VE2ABC-7, VE2ABC-9…), sender and period (24 hours to the whole
+  database). The "✉️ Messages for…" button shows in one click what was addressed to you.
+  Messages repeated by the radio are grouped into one line, and "✓ received" means the
+  recipient's acknowledgement was heard. The "Conversation" option shows both directions of
+  an exchange.
 - **📴 Offline mode**: the same map, but using only the tiles already cached on the Pi.
 
 ### Map tile cache

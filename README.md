@@ -218,6 +218,12 @@ automatique, selon la langue du navigateur).
   les modifier, ou tapez un indicatif (`VE2ABC*` = toutes les stations de VE2ABC). L'option
   « Suivre » recentre la carte sur les stations affichées à chaque mise à jour. La carte
   « Mode Offline » a les mêmes fonctions (mêmes groupes), avec les tuiles du cache seulement.
+- **📬 BBS** : les messages et bulletins APRS reçus, dans toute la base. Filtrez par
+  destinataire (« VE2ABC » inclut VE2ABC-7, VE2ABC-9…), par expéditeur et par période
+  (24 heures à toute la base). Le bouton « ✉️ Messages pour… » montre d'un clic ce qui vous a été
+  adressé. Les messages répétés par la radio sont regroupés en une ligne, et « ✓ reçu » indique
+  que l'accusé de réception du destinataire a été entendu. L'option « Conversation » montre les
+  deux sens d'un échange.
 - **📴 Mode Offline** : la même carte, mais uniquement avec les tuiles déjà en cache sur le Pi.
 
 ### Cache des tuiles de carte
