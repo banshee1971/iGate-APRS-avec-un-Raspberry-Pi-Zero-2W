@@ -5,6 +5,7 @@
 // =====================================================================
 require __DIR__ . '/../lib/admin.php';
 require __DIR__ . '/../lib/config_io.php';
+require __DIR__ . '/../lib/callbook.php';
 aprs_require_login();
 aprs_csrf_check();
 
@@ -42,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'gain-test'  => 'Test des gains demandé (environ 6 minutes).',
             'reboot'     => 'Redémarrage du Pi demandé. La page reviendra dans 1 à 2 minutes.',
             'shutdown'   => 'Arrêt du Pi demandé. Attendez que le voyant vert arrête de clignoter avant de débrancher.',
+            'callbook-update' => 'Téléchargement du répertoire des radioamateurs demandé (1 à 2 minutes).',
         ];
         $msg = (isset($labels[$op]) && aprs_queue_action($op)) ? $labels[$op] : 'Impossible de déposer la demande.';
         header('Location: ./?msg=' . urlencode($msg));
@@ -111,6 +113,16 @@ if ($import_warnings) {
                 <?php endif; ?>
             </div>
             <div class="status-item"><span><?php echo th('Cache des tuiles'); ?></span><span class="pill unk"><?php echo $tile_mb === null ? '?' : h(t('%d / %d Mo', $tile_mb, intval($settings['tile_cache_max_mb']))); ?></span></div>
+            <?php $cb = aprs_callbook_status(); ?>
+            <div class="status-item"><span><?php echo th('Répertoire des radioamateurs'); ?></span>
+                <?php if (!empty($cb['error'])): ?>
+                    <span class="pill bad" title="<?php echo h($cb['error']); ?>"><?php echo th('erreur'); ?></span>
+                <?php elseif (!empty($cb['count'])): ?>
+                    <span class="pill ok" title="<?php echo th('Mis à jour le %s', $cb['updated'] ?? '?'); ?>"><?php echo th('%s indicatifs', number_format($cb['count'])); ?></span>
+                <?php else: ?>
+                    <span class="pill unk"><?php echo th('pas encore téléchargé'); ?></span>
+                <?php endif; ?>
+            </div>
             <div class="status-item"><span><?php echo th('Paquets aujourd\'hui'); ?></span><span class="pill unk"><?php echo $today === null ? '?' : number_format($today); ?></span></div>
         </div>
         <p class="muted" style="margin-top: 12px;">
@@ -147,6 +159,7 @@ if ($import_warnings) {
             <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="restart"><button class="btn btn-secondary"><?php echo th('🔄 Redémarrer les services'); ?></button></form>
             <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="backup"><button class="btn btn-secondary"><?php echo th('💾 Sauvegarder maintenant'); ?></button></form>
             <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="usb-backup"><button class="btn btn-secondary"><?php echo th('🔌 Copier les sauvegardes sur clé USB'); ?></button></form>
+            <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="callbook-update"><button class="btn btn-secondary"><?php echo th('📇 Mettre à jour le répertoire des radioamateurs'); ?></button></form>
             <form method="POST" action="./"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="tiles"><button class="btn btn-secondary"><?php echo th('🗺️ Pré-télécharger les tuiles autour de l\'iGate'); ?></button></form>
             <form method="POST" action="./" onsubmit="return confirm(t('Effacer toutes les tuiles gardées sur le Pi ? La carte Offline sera vide.'));"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="clear-tiles"><button class="btn btn-secondary"><?php echo th('🧹 Vider le cache des tuiles'); ?></button></form>
             <form method="POST" action="./" onsubmit="return confirm(t('Redémarrer le Raspberry Pi ?'));"><?php echo aprs_csrf_field(); ?><input type="hidden" name="op" value="reboot"><button class="btn btn-danger"><?php echo th('⏻ Redémarrer le Pi'); ?></button></form>

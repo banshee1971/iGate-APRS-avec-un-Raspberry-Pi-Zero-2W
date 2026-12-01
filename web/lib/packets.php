@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/callbook.php';
 // Affichage « lisible » d'un paquet APRS décodé par le parser (colonne decoded_info).
 
 /**
@@ -172,7 +173,7 @@ function aprs_packet_html(array $row, array $S) {
         if ($m['kind'] === 'ack' || $m['kind'] === 'rej') {
             // Format traduit (texte fixe) ; les valeurs sont échappées avant insertion.
             $lines[] = ($m['kind'] === 'ack' ? '✅ ' : '⛔ ')
-                     . t('%s pour %s (message n° %s)', h(t($d['label'])), '<strong>' . h($m['to']) . '</strong>',
+                     . t('%s pour %s (message n° %s)', h(t($d['label'])), '<strong>' . h($m['to']) . '</strong>' . (($n = aprs_callbook_label($m['to'], false)) !== '' ? ' <span class="ham-name">(' . h($n) . ')</span>' : ''),
                          h(substr($m['text'], 3)));
         } else {
             $lines[] = '✉️ ' . t('%s à %s : %s', h(t($d['label'])), '<strong>' . h($m['to']) . '</strong>',
@@ -216,6 +217,7 @@ function aprs_packet_html(array $row, array $S) {
                 <a class="packet-callsign" href="?<?php echo h(http_build_query(['tab' => 'packets', 'callsign' => $row['callsign'], 'date' => '', 'group' => ''])); ?>"
                    title="<?php echo th('Tous les paquets de %s', $row['callsign']); ?>"><?php echo h($row['callsign']); ?></a>
                 <button type="button" class="pk-star" data-call="<?php echo h($row['callsign']); ?>" hidden>☆</button>
+                <?php echo aprs_callbook_html($row['callsign']); ?>
                 <span class="pk-tag pk-type"><?php echo h(t($d['label'] ?? 'Paquet')); ?></span>
                 <?php echo $rx; ?>
             </span>

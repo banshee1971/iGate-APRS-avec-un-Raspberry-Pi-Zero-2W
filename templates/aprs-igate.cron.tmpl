@@ -11,5 +11,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Entretien du cache des tuiles de carte (taille max, âge max), chaque nuit à 4h
 30 4 * * * root ${IGATE_HOME}/clean-tile-cache.sh >> /var/lib/aprs-igate/apply.log 2>&1
 
+# Répertoire des radioamateurs ISDE (${CALLBOOK_SCHEDULE})
+${CALLBOOK_CRON} root /usr/local/sbin/aprs-apply-config callbook-update >> /var/lib/aprs-igate/apply.log 2>&1
+
 # Sauvegarde de la configuration (${BACKUP_SCHEDULE})
 ${BACKUP_CRON} root ${IGATE_HOME}/backup-aprs-config.sh >> ${IGATE_HOME}/backups/backup.log 2>&1

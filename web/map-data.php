@@ -47,6 +47,7 @@ while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
         'sym'     => $sym,
         'icon'    => aprs_symbol_html($d['table'] ?? '/', $d['code'] ?? '/', $d['emoji'] ?? '📍', $sym),
         'comment' => (string)($d['comment'] ?? ''),
+        'name'    => aprs_callbook_label($row['callsign']),
         'track'   => [],
     ];
 }

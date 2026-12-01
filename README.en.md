@@ -222,6 +222,11 @@ interface language; default is automatic, following the browser language).
   Messages repeated by the radio are grouped into one line, and "✓ received" means the
   recipient's acknowledgement was heard. The "Conversation" option shows both directions of
   an exchange.
+- **📇 Operator names**: the kit downloads the public list of Canadian amateur radio
+  operators (ISED, `amateur_delim.zip`) and shows the name (and city) next to each callsign
+  in the BBS, the packet list and the map. The file address and the update frequency
+  (weekly, monthly or manual) are set in Admin → Configuration, "Amateur radio directory"
+  section. Only the callsign, name, city and province are kept on the Pi.
 - **📴 Offline mode**: the same map, but using only the tiles already cached on the Pi.
 
 ### Map tile cache

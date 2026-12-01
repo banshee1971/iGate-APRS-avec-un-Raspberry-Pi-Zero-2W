@@ -214,6 +214,7 @@ function aprs_map_tracker(array $S, $hours, $tiles, $online) {
                                 mk.bindPopup('<div style="font-family: Arial; min-width: 200px;">' +
                                     '<strong style="font-size: 1.2em; color: ' + col + ';">' + esc(s.call) + '</strong>' +
                                     (s.sym ? ' <span style="color:#666">· ' + esc(s.sym) + '</span>' : '') + '<br>' +
+                                    (s.name ? '👤 ' + esc(s.name) + '<br>' : '') +
                                     (s.comment ? '<em>' + esc(s.comment) + '</em><br>' : '') +
                                     '<hr style="margin: 8px 0;">' +
                                     '📍 <strong>' + esc(t('Position:')) + '</strong> ' + s.lat.toFixed(4) + '°, ' + s.lon.toFixed(4) + '°<br>' +

@@ -224,6 +224,12 @@ automatique, selon la langue du navigateur).
   adressé. Les messages répétés par la radio sont regroupés en une ligne, et « ✓ reçu » indique
   que l'accusé de réception du destinataire a été entendu. L'option « Conversation » montre les
   deux sens d'un échange.
+- **📇 Noms des radioamateurs** : le kit télécharge la liste publique des radioamateurs
+  canadiens (ISDE, `amateur_delim.zip`) et affiche le nom (et la ville) à côté de chaque
+  indicatif dans le BBS, la liste des paquets et la carte. L'adresse du fichier et la fréquence
+  de mise à jour (hebdomadaire, mensuelle ou manuelle) se règlent dans Admin → Configuration,
+  section « Répertoire des radioamateurs ». Seuls l'indicatif, le nom, la ville et la province
+  sont gardés sur le Pi.
 - **📴 Mode Offline** : la même carte, mais uniquement avec les tuiles déjà en cache sur le Pi.
 
 ### Cache des tuiles de carte

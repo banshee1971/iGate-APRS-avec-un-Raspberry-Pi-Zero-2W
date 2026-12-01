@@ -18,13 +18,17 @@ Usage :
   aprs-apply-config finish <os|kit> <code>   fin d'une mise à jour (appelé par la tâche elle-même)
   aprs-apply-config get <clé>     affiche un réglage (ex.: get lat, get station)
 """
+import io
 import json
 import os
 import pwd
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
+import urllib.request
+import zipfile
 from datetime import datetime
 from string import Template
 
@@ -40,7 +44,8 @@ LOG = STATE + '/apply.log'
 BOOT_CONFIG = '/boot/firmware/config.txt'
 
 ACTIONS = ('apply', 'restart', 'backup', 'usb-backup', 'tiles', 'clear-tiles', 'gain-test', 'reboot',
-           'shutdown', 'network', 'network-confirm', 'update-check', 'os-upgrade', 'kit-update')
+           'shutdown', 'network', 'network-confirm', 'update-check', 'os-upgrade', 'kit-update',
+           'callbook-update')
 TILE_DIR = '/var/www/aprs/tiles'
 GAIN_RESULTS = STATE + '/gain-test.txt'
 UPDATES = STATE + '/updates.json'       # résultat de la dernière recherche de mises à jour
@@ -50,6 +55,14 @@ UPDATE_UNITS = {'os': 'aprs-os-upgrade', 'kit': 'aprs-kit-update'}
 # Caractères jamais acceptés dans une valeur (protection des fichiers générés)
 UNSAFE = re.compile(r'[\x00-\x1f"\'`$\\;|&<>]')
 UNCONFIGURED_CALL = 'N0CALL'
+
+CALLBOOK_DB = STATE + '/callbook.db'          # indicatif -> nom, ville, province
+CALLBOOK_STATUS = STATE + '/callbook.json'    # date, nombre d'indicatifs, erreur
+CALLBOOK_MAX_BYTES = 50 * 1024 * 1024
+CALLBOOK_CRON = {
+    'weekly': '15 4 * * 1',
+    'monthly': '15 4 2 * *',
+}
 
 BACKUP_CRON = {
     'monthly': '0 2 1 * *',
@@ -269,6 +282,8 @@ def action_apply(env):
         'RETENTION_DAYS': str(s['retention_days']),
         'BACKUP_SCHEDULE': s['backup_schedule'],
         'BACKUP_CRON': BACKUP_CRON.get(s['backup_schedule'], '# désactivée:'),
+        'CALLBOOK_CRON': CALLBOOK_CRON.get(s.get('callbook_schedule', 'monthly'), '# désactivée:'),
+        'CALLBOOK_SCHEDULE': s.get('callbook_schedule', 'monthly'),
     }
     owner = (env['UID'], env['GID'])
     home = env['IGATE_HOME']
@@ -280,6 +295,9 @@ def action_apply(env):
     u1 = render('aprs-igate.service.tmpl', '/etc/systemd/system/aprs-igate.service', ctx)
     u2 = render('aprs-parser.service.tmpl', '/etc/systemd/system/aprs-parser.service', ctx)
     render('aprs-igate.cron.tmpl', '/etc/cron.d/aprs-igate', ctx)
+    # Premier téléchargement du répertoire des radioamateurs (installation ou mise à jour)
+    if s.get('callbook_schedule', 'monthly') != 'none' and not os.path.exists(CALLBOOK_DB):
+        queue_action('callbook-update')
     reboot_needed = set_usb_hub(s['usb_hub'])
 
     if u1 or u2:
@@ -578,11 +596,92 @@ def finish_update(env, kind, code):
     return ok
 
 
+# ------------------------------------------------- répertoire des radioamateurs
+def queue_action(action):
+    """Dépose une demande traitée au prochain passage (aprs-admin.path)."""
+    os.makedirs(QUEUE, exist_ok=True)
+    name = f"{datetime.now().timestamp():.6f}".replace('.', '') + '-' + action
+    with open(os.path.join(QUEUE, name), 'w', encoding='utf-8'):
+        pass
+
+
+def nice_case(text):
+    """« JACQUES SAUVÉ » -> « Jacques Sauvé » (les noms déjà écrits normalement restent tels quels)."""
+    text = ' '.join(text.split())
+    return text.title() if text.isupper() else text
+
+
+def parse_callbook(data):
+    """Lit le zip ISDE (amateur_delim.zip). Retourne une liste (indicatif, nom, ville, province, club)."""
+    z = zipfile.ZipFile(io.BytesIO(data))
+    for info in z.infolist():
+        if not info.filename.lower().endswith('.txt') or info.file_size > CALLBOOK_MAX_BYTES * 3:
+            continue
+        text = z.read(info).decode('utf-8', errors='replace')
+        lines = text.splitlines()
+        if not lines or not lines[0].lower().startswith('callsign;'):
+            continue
+        rows = []
+        for line in lines[1:]:
+            f = line.split(';')
+            if len(f) < 17:
+                continue
+            call = f[0].strip().upper()
+            if not re.fullmatch(r'[A-Z0-9]{3,8}', call):
+                continue
+            name = nice_case(f'{f[1]} {f[2]}'.strip())
+            city, prov, club = nice_case(f[4].strip()), f[5].strip().upper(), 0
+            if f[12].strip():                    # indicatif de club : le nom du club plutôt que celui du responsable
+                name = nice_case(f'{f[12]} {f[13]}'.strip())
+                city = nice_case(f[15].strip()) or city
+                prov, club = f[16].strip().upper() or prov, 1
+            if name:
+                rows.append((call, name[:80], city[:60], prov[:4], club))
+        if rows:
+            return rows, info.filename
+    raise ValueError('format non reconnu : utilisez le fichier amateur_delim.zip')
+
+
+def action_callbook_update(env):
+    s, _ = load_settings()
+    url = s.get('callbook_url', '')
+    status = read_json(CALLBOOK_STATUS, {}) or {}
+    status.update({'url': url, 'checked': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
+    try:
+        if not re.fullmatch(r'https?://[A-Za-z0-9./_~%-]+\.zip', url):
+            raise ValueError('adresse invalide')
+        log(f"  téléchargement de {url}")
+        req = urllib.request.Request(url, headers={'User-Agent': 'aprs-igate-kit'})
+        with urllib.request.urlopen(req, timeout=180) as r:
+            data = r.read(CALLBOOK_MAX_BYTES + 1)
+        if len(data) > CALLBOOK_MAX_BYTES:
+            raise ValueError('fichier trop gros')
+        rows, source = parse_callbook(data)
+        tmp = CALLBOOK_DB + '.tmp'
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        db = sqlite3.connect(tmp)
+        db.execute('CREATE TABLE hams (call TEXT PRIMARY KEY, name TEXT, city TEXT, prov TEXT, club INTEGER) WITHOUT ROWID')
+        db.executemany('INSERT OR REPLACE INTO hams VALUES (?, ?, ?, ?, ?)', rows)
+        db.commit()
+        db.close()
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, CALLBOOK_DB)
+        status.update({'updated': status['checked'], 'count': len(rows), 'source': source, 'error': None})
+        write_json(CALLBOOK_STATUS, status)
+        return True, f"Répertoire des radioamateurs mis à jour : {len(rows)} indicatifs."
+    except Exception as e:
+        status['error'] = str(e)[:200]
+        write_json(CALLBOOK_STATUS, status)
+        return False, f"Échec du téléchargement du répertoire : {str(e)[:120]}"
+
+
 HANDLERS = {
     'apply': action_apply, 'restart': action_restart, 'backup': action_backup,
     'usb-backup': action_usb_backup, 'tiles': action_tiles,
     'clear-tiles': action_clear_tiles, 'gain-test': action_gain_test, 'reboot': action_reboot, 'shutdown': action_shutdown,
     'network': action_network, 'network-confirm': action_network_confirm,
+    'callbook-update': action_callbook_update,
     'update-check': action_update_check, 'os-upgrade': action_os_upgrade, 'kit-update': action_kit_update,
 }
 PAYLOAD_ACTIONS = ('network',)   # actions qui reçoivent un paramètre (contenu du fichier de demande)

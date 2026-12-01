@@ -380,6 +380,41 @@
       ]
     },
     {
+      "id": "callbook",
+      "title": "📇 Répertoire des radioamateurs (ISDE Canada)",
+      "fields": [
+        {
+          "key": "callbook_url",
+          "label": "Adresse du fichier à télécharger",
+          "type": "text",
+          "default": "https://apc-cap.ic.gc.ca/datafiles/amateur_delim.zip",
+          "pattern": "^https?://[A-Za-z0-9./_~%-]+\\.zip$",
+          "help": "Liste publique d'Innovation, Sciences et Développement économique Canada. Utilisez la version « delim » (champs séparés par des points-virgules). Changez l'adresse seulement si le gouvernement la déplace."
+        },
+        {
+          "key": "callbook_schedule",
+          "label": "Mise à jour automatique du répertoire",
+          "type": "choice",
+          "default": "monthly",
+          "choices": [
+            {
+              "value": "weekly",
+              "label": "Hebdomadaire (lundi à 4h15)"
+            },
+            {
+              "value": "monthly",
+              "label": "Mensuelle (le 2 du mois à 4h15)"
+            },
+            {
+              "value": "none",
+              "label": "Désactivée (bouton « Mettre à jour le répertoire » seulement)"
+            }
+          ],
+          "help": "Le nom du radioamateur s'affiche à côté de son indicatif dans le BBS, la liste des paquets et la carte."
+        }
+      ]
+    },
+    {
       "id": "data",
       "title": "💾 Données et sauvegardes",
       "fields": [

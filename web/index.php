@@ -474,6 +474,7 @@ if ($tab === 'bbs') {
         .station-icon .aprs-sym { margin: 0; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
         .station-emoji { font-size: 22px; line-height: 22px; text-align: center; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
 
+        .ham-name { color: #666; font-weight: normal; font-size: 0.88em; }
         .bbs-options { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 10px; }
         .bbs-options label { display: flex; gap: 6px; align-items: center; color: #444; }
         .bbs-me { padding: 6px 14px; font-size: 0.95em; }
@@ -928,9 +929,11 @@ if ($tab === 'bbs') {
                                     <span class="bbs-who">
                                         <a href="?<?php echo h(http_build_query(['tab' => 'bbs', 'from' => $m['from'], 'days' => $bbs_days, 'kind' => $bbs_kind])); ?>"
                                            title="<?php echo th('Messages de %s', $m['from']); ?>"><?php echo h($m['from']); ?></a>
+                                        <?php echo aprs_callbook_html($m['from'], false); ?>
                                         →
                                         <a href="?<?php echo h(http_build_query(['tab' => 'bbs', 'to' => $m['to'], 'days' => $bbs_days, 'kind' => $bbs_kind])); ?>"
                                            title="<?php echo th('Messages pour %s', $m['to']); ?>"><?php echo h($m['to']); ?></a>
+                                        <?php echo aprs_callbook_html($m['to'], false); ?>
                                         <?php if ($m['kind'] === 'bulletin'): ?><span class="pk-tag"><?php echo th('Bulletin'); ?></span><?php endif; ?>
                                         <?php if ($m['ack']): ?>
                                             <span class="bbs-ack <?php echo $m['ack'][1] === 'rej' ? 'bbs-rej' : ''; ?>"

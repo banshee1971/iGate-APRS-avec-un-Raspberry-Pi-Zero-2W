@@ -27,7 +27,7 @@ const APRS_LOG_FILE      = APRS_STATE_DIR . '/apply.log';
 const APRS_DB_PATH       = '/var/www/aprs/packets.db';
 const APRS_UNCONFIGURED  = 'N0CALL';
 const APRS_ACTIONS       = ['apply', 'restart', 'backup', 'usb-backup', 'tiles', 'clear-tiles', 'gain-test', 'reboot', 'network', 'network-confirm',
-                            'update-check', 'os-upgrade', 'kit-update', 'shutdown'];
+                            'update-check', 'os-upgrade', 'kit-update', 'shutdown', 'callbook-update'];
 const APRS_TILE_DIR      = '/var/www/aprs/tiles';
 const APRS_AUTH_FILE     = APRS_STATE_DIR . '/admin-auth.json';
 const APRS_GAIN_RESULTS  = APRS_STATE_DIR . '/gain-test.txt';
